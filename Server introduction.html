@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>石砖云服务器 - 我的世界</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            minecraft: {
+              green: '#7CFC00',
+              grass: '#228B22',
+              dirt: '#8B4513',
+              stone: '#A9A9A9',
+              obsidian: '#25292E',
+              glow: '#00FFFF',
+              blue: '#1E90FF'
+            },
+            cyber: {
+              purple: '#9D4EDD',
+              blue: '#16C1D9',
+              pink: '#FF2E93',
+              dark: '#0D1117'
+            }
+          },
+          fontFamily: {
+            minecraft: ['"Minecraftia"', 'monospace'],
+            cyber: ['"Rajdhani"', 'sans-serif']
+          },
+          animation: {
+            'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'float': 'float 6s ease-in-out infinite',
+            'glow': 'glow 2s ease-in-out infinite alternate'
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-10px)' }
+            },
+            glow: {
+              '0%': { boxShadow: '0 0 5px rgba(0, 255, 255, 0.5)' },
+              '100%': { boxShadow: '0 0 20px rgba(0, 255, 255, 0.8)' }
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .text-shadow-cyber {
+        text-shadow: 0 0 5px #00FFFF, 0 0 10px #00FFFF;
+      }
+      .text-shadow-minecraft {
+        text-shadow: 2px 2px 0 #333;
+      }
+      .blocky-border {
+        clip-path: polygon(
+          0% 4px, 4px 4px, 4px 0%, calc(100% - 4px) 0%, calc(100% - 4px) 4px, 
+          100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), 
+          calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0% calc(100% - 4px)
+        );
+      }
+      .pixel-corners {
+        clip-path: polygon(
+          0% 8px, 8px 8px, 8px 0%, calc(100% - 8px) 0%, calc(100% - 8px) 8px, 
+          100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), 
+          calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0% calc(100% - 8px)
+        );
+      }
+      .noise-bg {
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.1'/%3E%3C/svg%3E");
+      }
+      .cyber-grid {
+        background-size: 40px 40px;
+        background-image: 
+          linear-gradient(to right, rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+      }
+    }
+  </style>
+  
+  <!-- 字体引入 -->
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    @font-face {
+      font-family: 'Minecraftia';
+      src: url('https://cdn.jsdelivr.net/npm/minecraft-font@1.0.0/minecraftia.woff2') format('woff2'),
+           url('https://cdn.jsdelivr.net/npm/minecraft-font@1.0.0/minecraftia.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+    }
+    
+    /* 方块旋转彩蛋样式 */
+    .hidden-block {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      opacity: 0;
+      transition: all 0.3s ease;
+      cursor: pointer;
+      z-index: 10;
+    }
+    
+    .hidden-block:hover {
+      transform: scale(1.2) rotate(15deg);
+    }
+    
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: #0D1117;
+      border: 1px solid rgba(0, 255, 255, 0.3);
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 255, 255, 0.5);
+      border: 1px solid rgba(0, 255, 255, 0.8);
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 255, 255, 0.8);
+    }
+    
+    /* 方块破碎效果 */
+    @keyframes breakBlock {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.5) rotate(10deg); opacity: 0.8; }
+      100% { transform: scale(0); opacity: 0; }
+    }
+    
+    .break-animation {
+      animation: breakBlock 0.5s forwards;
+    }
+    
+    /* 通知弹窗动画 */
+    @keyframes popIn {
+      0% { transform: scale(0); opacity: 0; }
+      80% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    
+    .pop-in {
+      animation: popIn 0.3s forwards;
+    }
+  </style>
+</head>
+
+<body class="bg-cyber-dark text-gray-200 font-cyber cyber-grid noise-bg min-h-screen">
+  <!-- 导航栏 -->
+  <nav class="fixed w-full z-50 bg-cyber-dark/80 backdrop-blur-md border-b border-minecraft-glow/30">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <div class="w-10 h-10 bg-minecraft-green pixel-corners flex items-center justify-center">
+          <span class="font-minecraft text-cyber-dark text-xl">S</span>
+        </div>
+        <h1 class="text-2xl font-bold text-white">
+          <span class="text-minecraft-glow text-shadow-cyber">石砖云</span>服务器
+        </h1>
+      </div>
+      
+      <div class="hidden md:flex space-x-6">
+        <a href="#about" class="hover:text-minecraft-glow transition-colors duration-300">关于服务器</a>
+        <a href="#features" class="hover:text-minecraft-glow transition-colors duration-300">特色玩法</a>
+      </div>
+      
+      <div class="flex space-x-3">
+        <button id="joinBtn" class="bg-minecraft-glow/10 hover:bg-minecraft-glow/20 text-minecraft-glow border border-minecraft-glow/50 px-4 py-2 rounded-sm blocky-border transition-all duration-300 hover:animate-glow">
+          加入我们
+        </button>
+        <button id="communityBtn" class="bg-cyber-purple/10 hover:bg-cyber-purple/20 text-cyber-purple border border-cyber-purple/50 px-4 py-2 rounded-sm blocky-border transition-all duration-300">
+          交流社区
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 英雄区域 -->
+  <header class="pt-28 pb-16 md:pt-40 md:pb-24 relative overflow-hidden">
+    <div class="container mx-auto px-4">
+      <div class="flex flex-col md:flex-row items-center">
+        <div class="md:w-1/2 mb-10 md:mb-0 z-10">
+          <h1 class="text-[clamp(2.5rem,5vw,4rem)] font-bold leading-tight mb-6">
+            <span class="block text-white">欢迎来到</span>
+            <span class="text-minecraft-glow text-shadow-cyber font-minecraft">石砖云服务器</span>
+          </h1>
+          <p class="text-lg md:text-xl mb-8 text-gray-300 max-w-lg">
+            探索无限可能的我的世界1.21.8无规则世界，没有限制，没有束缚，尽情释放你的创造力与破坏力。
+          </p>
+          <div class="flex flex-wrap gap-4">
+            <button id="joinBtn2" class="bg-minecraft-glow/20 hover:bg-minecraft-glow/30 text-white px-6 py-3 rounded-sm blocky-border transition-all duration-300 hover:animate-glow text-lg font-semibold flex items-center">
+              <i class="fa fa-server mr-2"></i> 立即加入
+            </button>
+            <button id="communityBtn2" class="bg-transparent hover:bg-cyber-purple/20 text-cyber-purple border border-cyber-purple/50 px-6 py-3 rounded-sm blocky-border transition-all duration-300 text-lg font-semibold flex items-center">
+              <i class="fa fa-comments mr-2"></i> 加入社区
+            </button>
+          </div>
+        </div>
+        
+        <div class="md:w-1/2 relative">
+          <div class="w-full max-w-md mx-auto relative animate-float">
+            <img src="https://picsum.photos/id/169/600/400" alt="我的世界服务器预览" class="w-full h-auto rounded-sm blocky-border border-minecraft-glow/30 shadow-lg shadow-minecraft-glow/10">
+            <div class="absolute -top-4 -right-4 bg-minecraft-green text-cyber-dark px-3 py-1 rounded-sm blocky-border font-minecraft text-sm">
+              1.21.8
+            </div>
+          </div>
+          
+          <!-- 装饰性方块元素 -->
+          <div class="absolute -top-10 -left-10 w-16 h-16 bg-minecraft-dirt pixel-corners animate-float" style="animation-delay: 1s"></div>
+          <div class="absolute -bottom-5 -right-5 w-12 h-12 bg-minecraft-stone pixel-corners animate-float" style="animation-delay: 2s"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 背景装饰 -->
+    <div class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+      <div class="absolute top-1/4 left-1/4 w-64 h-64 bg-minecraft-glow/5 rounded-full blur-3xl"></div>
+      <div class="absolute bottom-1/3 right-1/3 w-80 h-80 bg-cyber-purple/5 rounded-full blur-3xl"></div>
+    </div>
+  </header>
+
+  <!-- 关于服务器 -->
+  <section id="about" class="py-16 relative">
+    <div class="container mx-auto px-4">
+      <div class="max-w-3xl mx-auto text-center mb-16">
+        <h2 class="text-3xl md:text-4xl font-bold mb-6 text-white">
+          <span class="text-minecraft-glow">#</span> 关于我们的服务器
+        </h2>
+        <p class="text-gray-300 text-lg">石砖云服务器是一个完全无规则的我的世界服务器，我们提供最自由的游戏环境，没有限制，只有纯粹的游戏乐趣。</p>
+      </div>
+      
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div class="bg-cyber-dark/50 border border-minecraft-glow/20 rounded-sm blocky-border p-6 hover:border-minecraft-glow/50 transition-all duration-300 hover:shadow-lg hover:shadow-minecraft-glow/10">
+          <div class="w-14 h-14 bg-minecraft-glow/10 rounded-sm blocky-border flex items-center justify-center mb-4">
+            <i class="fa fa-rocket text-2xl text-minecraft-glow"></i>
+          </div>
+          <h3 class="text-xl font-bold mb-3 text-white">原版体验</h3>
+          <p class="text-gray-400">基于1.21.8原版客户端，保留最纯粹的我的世界玩法，无多余插件干扰。</p>
+        </div>
+        
+        <div class="bg-cyber-dark/50 border border-minecraft-glow/20 rounded-sm blocky-border p-6 hover:border-minecraft-glow/50 transition-all duration-300 hover:shadow-lg hover:shadow-minecraft-glow/10">
+          <div class="w-14 h-14 bg-minecraft-glow/10 rounded-sm blocky-border flex items-center justify-center mb-4">
+            <i class="fa fa-users text-2xl text-minecraft-glow"></i>
+          </div>
+          <h3 class="text-xl font-bold mb-3 text-white">玩家自治</h3>
+          <p class="text-gray-400">没有管理员过多干预，玩家自主决定游戏规则，形成独特的社区生态。</p>
+        </div>
+        
+        <div class="bg-cyber-dark/50 border border-minecraft-glow/20 rounded-sm blocky-border p-6 hover:border-minecraft-glow/50 transition-all duration-300 hover:shadow-lg hover:shadow-minecraft-glow/10">
+          <div class="w-14 h-14 bg-minecraft-glow/10 rounded-sm blocky-border flex items-center justify-center mb-4">
+            <i class="fa fa-shield text-2xl text-minecraft-glow"></i>
+          </div>
+          <h3 class="text-xl font-bold mb-3 text-white">稳定安全</h3>
+          <p class="text-gray-400">高性能服务器保证流畅体验，基础防护系统确保服务器稳定运行。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 特色玩法（无规则特色） -->
+  <section id="features" class="py-16 bg-cyber-dark/80 relative">
+    <div class="container mx-auto px-4">
+      <div class="max-w-3xl mx-auto text-center mb-16">
+        <h2 class="text-3xl md:text-4xl font-bold mb-6 text-white">
+          <span class="text-cyber-purple">#</span> 无规则特色
+        </h2>
+        <p class="text-gray-300 text-lg">我们的服务器没有预设规则，一切由玩家创造，这里是自由的游戏天地。</p>
+      </div>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+        <div class="flex gap-6">
+          <div class="w-20 h-20 flex-shrink-0 bg-cyber-purple/10 rounded-sm blocky-border flex items-center justify-center">
+            <i class="fa fa-ban text-3xl text-cyber-purple"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-bold mb-3 text-white">无规则限制</h3>
+            <p class="text-gray-400">没有固定规则束缚，没有任务要求，你可以完全按照自己的意愿进行游戏。</p>
+          </div>
+        </div>
+        
+        <div class="flex gap-6">
+          <div class="w-20 h-20 flex-shrink-0 bg-cyber-purple/10 rounded-sm blocky-border flex items-center justify-center">
+            <i class="fa fa-hand-peace-o text-3xl text-cyber-purple"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-bold mb-3 text-white">玩家自主</h3>
+            <p class="text-gray-400">玩家之间自主形成秩序，合作或对抗全凭自愿，没有强制的游戏方式。</p>
+          </div>
+        </div>
+        
+        <div class="flex gap-6">
+          <div class="w-20 h-20 flex-shrink-0 bg-cyber-purple/10 rounded-sm blocky-border flex items-center justify-center">
+            <i class="fa fa-hammer text-3xl text-cyber-purple"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-bold mb-3 text-white">自由建造与破坏</h3>
+            <p class="text-gray-400">没有领地保护，你可以建造宏伟建筑，也可能见证他人的创意，一切皆有可能。</p>
+          </div>
+        </div>
+        
+        <div class="flex gap-6">
+          <div class="w-20 h-20 flex-shrink-0 bg-cyber-purple/10 rounded-sm blocky-border flex items-center justify-center">
+            <i class="fa fa-random text-3xl text-cyber-purple"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-bold mb-3 text-white">无限可能</h3>
+            <p class="text-gray-400">没有预设的游戏目标，每个玩家都可以定义自己的玩法，创造独特体验。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 加入号召 -->
+  <section class="py-20 relative overflow-hidden">
+    <div class="container mx-auto px-4 relative z-10">
+      <div class="max-w-4xl mx-auto bg-gradient-to-r from-cyber-dark via-cyber-dark/80 to-cyber-dark border border-minecraft-glow/30 rounded-sm blocky-border p-8 md:p-12 text-center">
+        <h2 class="text-3xl md:text-4xl font-bold mb-6 text-white">
+          准备好体验真正的自由了吗？
+        </h2>
+        <p class="text-gray-300 text-lg mb-8 max-w-2xl mx-auto">
+          加入我们的无规则服务器，没有限制，没有束缚，与其他玩家一起创造属于你们的独特游戏世界。
+        </p>
+        <div class="flex flex-wrap justify-center gap-4">
+          <button id="joinBtn3" class="bg-minecraft-glow/20 hover:bg-minecraft-glow/30 text-white px-8 py-4 rounded-sm blocky-border transition-all duration-300 hover:animate-glow text-lg font-semibold">
+            立即加入服务器
+          </button>
+          <button id="communityBtn3" class="bg-transparent hover:bg-cyber-purple/20 text-cyber-purple border border-cyber-purple/50 px-8 py-4 rounded-sm blocky-border transition-all duration-300 text-lg font-semibold">
+            加入QQ交流群
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 背景装饰 -->
+    <div class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+      <div class="absolute bottom-0 right-0 w-96 h-96 bg-cyber-purple/5 rounded-full blur-3xl"></div>
+    </div>
+  </section>
+
+  <!-- 页脚 -->
+  <footer class="bg-cyber-dark/90 border-t border-minecraft-glow/20 py-10">
+    <div class="container mx-auto px-4">
+      <div class="flex flex-col md:flex-row justify-between items-center">
+        <div class="mb-6 md:mb-0">
+          <div class="flex items-center space-x-2 mb-2">
+            <div class="w-8 h-8 bg-minecraft-green pixel-corners flex items-center justify-center">
+              <span class="font-minecraft text-cyber-dark text-sm">S</span>
+            </div>
+            <h3 class="text-xl font-bold text-white">
+              <span class="text-minecraft-glow">石砖云</span>服务器
+            </h3>
+          </div>
+          <p class="text-gray-500 text-sm">© 2023 石砖云服务器 版权所有</p>
+        </div>
+        
+        <div class="flex space-x-6">
+          <a href="#" class="text-gray-400 hover:text-minecraft-glow transition-colors">
+            <i class="fa fa-qq text-xl"></i>
+          </a>
+          <a href="#" class="text-gray-400 hover:text-minecraft-glow transition-colors">
+            <i class="fa fa-youtube-play text-xl"></i>
+          </a>
+          <a href="#" class="text-gray-400 hover:text-minecraft-glow transition-colors">
+            <i class="fa fa-bilibili text-xl"></i>
+          </a>
+          <a href="#" class="text-gray-400 hover:text-minecraft-glow transition-colors">
+            <i class="fa fa-github text-xl"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 服务器信息弹窗 -->
+  <div id="serverInfoModal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden">
+    <div class="bg-cyber-dark border-2 border-minecraft-glow rounded-sm blocky-border p-6 md:p-8 max-w-md w-full mx-4 pop-in">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-bold text-white">加入服务器</h3>
+        <button id="closeServerModal" class="text-gray-400 hover:text-white">
+          <i class="fa fa-times text-xl"></i>
+        </button>
+      </div>
+      
+      <div class="space-y-4">
+        <div>
+          <label class="block text-gray-400 mb-1">服务器版本</label>
+          <div class="bg-cyber-dark/80 border border-minecraft-glow/30 rounded-sm p-3 font-minecraft text-minecraft-glow">
+            1.21.8 原版客户端
+          </div>
+        </div>
+        
+        <div>
+          <label class="block text-gray-400 mb-1">服务器IP</label>
+          <div class="bg-cyber-dark/80 border border-minecraft-glow/30 rounded-sm p-3 font-minecraft text-white flex justify-between items-center">
+            <span id="serverIp">im.rainplay.cn:36747</span>
+            <button id="copyIpBtn" class="text-minecraft-glow hover:text-white transition-colors">
+              <i class="fa fa-copy"></i> 复制
+            </button>
+          </div>
+        </div>
+        
+        <div class="mt-6">
+          <button id="closeServerModal2" class="w-full bg-minecraft-glow/20 hover:bg-minecraft-glow/30 text-white py-3 rounded-sm blocky-border transition-all duration-300">
+            知道了
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 社区信息弹窗 -->
+  <div id="communityModal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden">
+    <div class="bg-cyber-dark border-2 border-cyber-purple rounded-sm blocky-border p-6 md:p-8 max-w-md w-full mx-4 pop-in">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-bold text-white">加入交流社区</h3>
+        <button id="closeCommunityModal" class="text-gray-400 hover:text-white">
+          <i class="fa fa-times text-xl"></i>
+        </button>
+      </div>
+      
+      <div class="space-y-6">
+        <div class="text-center">
+          <p class="text-gray-300 mb-4">加入我们的官方QQ群，与其他玩家交流互动</p>
+          <div class="bg-cyber-dark/80 border border-cyber-purple/30 rounded-sm p-4 font-minecraft text-2xl text-cyber-purple mb-4">
+            743198122
+          </div>
+          <div class="flex justify-center">
+            <button id="copyQqBtn" class="bg-cyber-purple/20 hover:bg-cyber-purple/30 text-cyber-purple px-6 py-2 rounded-sm blocky-border transition-all duration-300">
+              <i class="fa fa-copy mr-2"></i> 复制群号
+            </button>
+          </div>
+        </div>
+        
+        <div class="mt-4">
+          <button id="closeCommunityModal2" class="w-full bg-transparent hover:bg-cyber-purple/20 text-cyber-purple border border-cyber-purple/50 py-3 rounded-sm blocky-border transition-all duration-300">
+            知道了
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彩蛋方块 - 这些是隐藏的可点击方块 -->
+  <div class="hidden-block bg-minecraft-dirt pixel-corners" style="top: 30%; left: 5%"></div>
+  <div class="hidden-block bg-minecraft-stone pixel-corners" style="top: 60%; right: 8%"></div>
+  <div class="hidden-block bg-minecraft-green pixel-corners" style="top: 45%; right: 15%"></div>
+  <div class="hidden-block" style="top: 75%; left: 10%; background-image: url('https://picsum.photos/id/235/40/40'); background-size: cover;"></div>
+  
+  <!-- 音效元素 -->
+  <audio id="clickSound" preload="auto">
+    <source src="https://assets.mixkit.co/sfx/preview/mixkit-select-click-1109.mp3" type="audio/mpeg">
+  </audio>
+  <audio id="breakSound" preload="auto">
+    <source src="https://assets.mixkit.co/sfx/preview/mixkit-unlocking-563.mp3" type="audio/mpeg">
+  </audio>
+
+  <script>
+    // 页面加载完成后执行
+    window.addEventListener('load', () => {
+      // 显示隐藏的方块彩蛋
+      setTimeout(() => {
+        const hiddenBlocks = document.querySelectorAll('.hidden-block');
+        hiddenBlocks.forEach((block, index) => {
+          setTimeout(() => {
+            block.style.opacity = '1';
+          }, index * 1000);
+        });
+      }, 3000);
+    });
+    
+    // 方块点击彩蛋
+    document.querySelectorAll('.hidden-block').forEach(block => {
+      block.addEventListener('click', () => {
+        // 播放破碎音效
+        const breakSound = document.getElementById('breakSound');
+        breakSound.currentTime = 0;
+        breakSound.play();
+        
+        // 添加破碎动画
+        block.classList.add('break-animation');
+        
+        // 移除元素
+        setTimeout(() => {
+          block.remove();
+        }, 500);
+        
+        // 随机位置生成新的方块
+        setTimeout(() => {
+          const newBlock = document.createElement('div');
+          newBlock.className = 'hidden-block pixel-corners';
+          
+          // 随机方块类型
+          const blockTypes = [
+            'bg-minecraft-dirt',
+            'bg-minecraft-stone',
+            'bg-minecraft-green',
+            ''
+          ];
+          const randomType = blockTypes[Math.floor(Math.random() * blockTypes.length)];
+          
+          if (randomType) {
+            newBlock.classList.add(randomType);
+          } else {
+            // 使用随机图片
+            const randomId = Math.floor(Math.random() * 100);
+            newBlock.style.backgroundImage = `url('https://picsum.photos/id/${randomId}/40/40')`;
+            newBlock.style.backgroundSize = 'cover';
+          }
+          
+          // 随机位置
+          const randomTop = Math.floor(Math.random() * 80) + 10; // 10% - 90%
+          const randomLeft = Math.floor(Math.random() * 80) + 10; // 10% - 90%
+          newBlock.style.top = `${randomTop}%`;
+          newBlock.style.left = `${randomLeft}%`;
+          
+          // 添加点击事件
+          newBlock.addEventListener('click', function() {
+            breakSound.currentTime = 0;
+            breakSound.play();
+            this.classList.add('break-animation');
+            setTimeout(() => this.remove(), 500);
+          });
+          
+          document.body.appendChild(newBlock);
+          
+          // 淡入效果
+          setTimeout(() => {
+            newBlock.style.opacity = '1';
+          }, 100);
+        }, 1000);
+      });
+    });
+    
+    // 模态框控制
+    const serverModal = document.getElementById('serverInfoModal');
+    const communityModal = document.getElementById('communityModal');
+    const clickSound = document.getElementById('clickSound');
+    
+    // 加入我们按钮
+    document.querySelectorAll('#joinBtn, #joinBtn2, #joinBtn3').forEach(btn => {
+      btn.addEventListener('click', () => {
+        clickSound.currentTime = 0;
+        clickSound.play();
+        serverModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    
+    // 交流社区按钮
+    document.querySelectorAll('#communityBtn, #communityBtn2, #communityBtn3').forEach(btn => {
+      btn.addEventListener('click', () => {
+        clickSound.currentTime = 0;
+        clickSound.play();
+        communityModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    
+    // 关闭服务器模态框
+    document.querySelectorAll('#closeServerModal, #closeServerModal2').forEach(btn => {
+      btn.addEventListener('click', () => {
+        clickSound.currentTime = 0;
+        clickSound.play();
+        serverModal.classList.add('hidden');
+        document.body.style.overflow = 'auto';
+      });
+    });
+    
+    // 关闭社区模态框
+    document.querySelectorAll('#closeCommunityModal, #closeCommunityModal2').forEach(btn => {
+      btn.addEventListener('click', () => {
+        clickSound.currentTime = 0;
+        clickSound.play();
+        communityModal.classList.add('hidden');
+        document.body.style.overflow = 'auto';
+      });
+    });
+    
+    // 点击模态框外部关闭
+    serverModal.addEventListener('click', (e) => {
+      if (e.target === serverModal) {
+        serverModal.classList.add('hidden');
+        document.body.style.overflow = 'auto';
+      }
+    });
+    
+    communityModal.addEventListener('click', (e) => {
+      if (e.target === communityModal) {
+        communityModal.classList.add('hidden');
+        document.body.style.overflow = 'auto';
+      }
+    });
+    
+    // 复制IP
+    document.getElementById('copyIpBtn').addEventListener('click', () => {
+      const ip = document.getElementById('serverIp').textContent;
+      navigator.clipboard.writeText(ip).then(() => {
+        const originalText = copyIpBtn.innerHTML;
+        copyIpBtn.innerHTML = '<i class="fa fa-check mr-2"></i> 已复制';
+        setTimeout(() => {
+          copyIpBtn.innerHTML = originalText;
+        }, 2000);
+      });
+    });
+    
+    // 复制QQ群号
+    document.getElementById('copyQqBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText('743198122').then(() => {
+        const originalText = copyQqBtn.innerHTML;
+        copyQqBtn.innerHTML = '<i class="fa fa-check mr-2"></i> 已复制';
+        setTimeout(() => {
+          copyQqBtn.innerHTML = originalText;
+        }, 2000);
+      });
+    });
+    
+    // 平滑滚动
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function (e) {
+        e.preventDefault();
+        const targetId = this.getAttribute('href');
+        const targetElement = document.querySelector(targetId);
+        
+        if (targetElement) {
+          window.scrollTo({
+            top: targetElement.offsetTop - 80,
+            behavior: 'smooth'
+          });
+        }
+      });
+    });
+    
+    // 滚动时导航栏效果
+    window.addEventListener('scroll', () => {
+      const nav = document.querySelector('nav');
+      if (window.scrollY > 50) {
+        nav.classList.add('py-2');
+        nav.classList.remove('py-3');
+        nav.classList.add('shadow-lg');
+        nav.classList.add('shadow-minecraft-glow/5');
+      } else {
+        nav.classList.add('py-3');
+        nav.classList.remove('py-2');
+        nav.classList.remove('shadow-lg');
+        nav.classList.remove('shadow-minecraft-glow/5');
+      }
+    });
+  </script>
+</body>
+</html>
